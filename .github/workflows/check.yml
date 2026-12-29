@@ -1,16 +1,46 @@
 name: Verify
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      qwen:
+        description: Run a live Qwen3 integration check
+        type: boolean
+        default: true
+permissions:
+  contents: read
 jobs:
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
-      - run: python setup_keys.py && docker compose up --build -d
-      - run: curl --retry 20 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:8201/health
+      - name: Start Docker and PostgreSQL
+        run: python setup_keys.py && docker compose up --build -d
+      - name: Wait for API and verify database workflow
+        run: python smoke.py
+      - name: Start local Ollama and download Qwen3
+        if: inputs.qwen || (github.event_name == 'push' && contains(github.event.head_commit.message, '[verify-qwen]'))
+        run: |
+          docker compose -f compose.yaml -f compose.qwen.yaml up -d ollama
+          for n in {1..30}; do
+            docker compose -f compose.yaml -f compose.qwen.yaml exec -T ollama ollama list && break
+            sleep 2
+          done
+          docker compose -f compose.yaml -f compose.qwen.yaml exec -T ollama ollama pull qwen3:1.7b
+          docker compose -f compose.yaml -f compose.qwen.yaml up -d web
+      - name: Verify live Qwen3 function calls
+        if: inputs.qwen || (github.event_name == 'push' && contains(github.event.head_commit.message, '[verify-qwen]'))
+        run: python smoke.py --live
+      - if: failure()
+        run: docker compose -f compose.yaml -f compose.qwen.yaml logs --tail 60 web ollama
       - if: always()
-        run: docker compose down -v
+        run: docker compose -f compose.yaml -f compose.qwen.yaml down -v
