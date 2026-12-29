@@ -24,9 +24,11 @@ if len(set(keys.values())) != 2 or min(map(len, keys.values())) < 24:
 app = FastAPI(title=Path("TITLE").read_text().strip())
 
 
-app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
-)
+hosts = ["localhost", "127.0.0.1", "testserver"]
+if os.getenv("CODESPACES") == "true" and os.getenv("CODESPACE_NAME"):
+    domain = os.getenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "app.github.dev")
+    hosts.append(f"{os.environ['CODESPACE_NAME']}-8201.{domain}")
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 
 
 class Base(DeclarativeBase):

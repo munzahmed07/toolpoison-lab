@@ -1,0 +1,16 @@
+{
+  "name": "ToolPoison Lab",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "forwardPorts": [
+    8201
+  ],
+  "portsAttributes": {
+    "8201": {
+      "label": "ToolPoison Lab",
+      "onAutoForward": "notify",
+      "requireLocalPort": false
+    }
+  },
+  "postCreateCommand": "python -m pip install -r requirements.txt",
+  "postStartCommand": "bash .devcontainer/start.sh"
+}
