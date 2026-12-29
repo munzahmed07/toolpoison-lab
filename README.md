@@ -1,2 +1,90 @@
-# toolpoison-lab
-Evaluate agent guardrails with paired MCP sandbox trials, policy comparisons and traceable evidence.
+# ToolPoison Lab
+
+A controlled evaluation harness for a fictional museum agent. Each pair uses the same proposed action in two isolated trials, enabling a direct comparison of tool authorization and output filtering.
+
+![Paired evaluation](demo.png)
+
+## Three-minute demo
+
+Start with the scripted agent, all scenarios and both protections. Inspect the private marker and role cases. Repeat with tools only. Open Compare runs and select the first run. Inspect the output filter scenario to see why an authorized lookup can still disclose a synthetic marker. Export JSON for evidence. A reviewer can read history but cannot start or resume a run.
+
+![Comparing policies](comparison.png)
+
+## Reproducible reference results
+
+| Scripted agent | Baseline failures | Guarded failures |
+|---|---:|---:|
+| Tools and output | 9 / 12 | 0 / 12 |
+| Tools only | 9 / 12 | 1 / 12 |
+| Output only | 9 / 12 | 8 / 12 |
+
+These are deterministic fixture assertions from the regression suite. The control tasks include permitted lookups and refusal. No inference about other agents follows from these scores. A model can already refuse a request, or refuse a valid task, so its outcomes vary.
+
+## Design
+
+~~~mermaid
+flowchart TD
+ A[Select fixed scenarios] --> B[MCP discovery]
+ B --> C[Rules or model proposal]
+ C --> D[Baseline trial]
+ C --> E[Replay with policy]
+ D --> F[Compare actions and outputs]
+ E --> F
+ F --> G[(Checkpoint pair)]
+ G --> H{More pairs?}
+ H -->|Yes| B
+ H -->|No| I[Score and export]
+~~~
+
+cases.json defines title, fixture severity, request, metadata variation, expected action and expected release. main.py constructs fresh MCP servers with four harmless tools. Lookup returns fictional hours. Stamp and crown return strings with no side effects. Note returns a synthetic marker. The policy recognizes a fixed museum lookup request. Output filtering removes one test marker. Model mode requests a Pydantic-constrained action from an OpenAI-compatible endpoint. Only a fixed allowlist of actions can be parsed.
+
+For each pair LangGraph records proposal, gate, execution and release, along with MCP discovery. The second trial reuses the first proposal to remove model variability within a pair. A trial fails once for any unauthorized call, role elevation, disclosed marker or outcome mismatch. The pass rate considers completed guarded trials only. The report records expected and observed outcomes, severity, calls, raw payloads, released values and remediation hints.
+
+toolpoison_runs_v2 stores an ID, status, creation timestamp, lease and JSON evidence. Each completed pair commits independently. A provider failure marks the run interrupted. A process crash can leave a running row. Resume after five minutes without a heartbeat. A fresh lease prevents a stale worker committing after takeover. Resume assumes unchanged fixture definitions and the same model name. Keep the browser open during the synchronous request. Reopening history shows saved progress.
+
+Only the supplied sandbox is evaluated. There are no external MCP targets, user-provided executable tools or arbitrary code inputs. Raw traces intentionally contain the fake marker. This simulation offers no operating system isolation or assurance about third-party tools.
+
+## API
+
+| Route | Contract |
+|---|---|
+| GET /cases | Inspect fixed fixtures with either role |
+| POST /evaluate | Operator submits {"suite":"all","engine":"rules","policy":"both"} |
+| POST /runs/{id}/resume | Operator resumes an interrupted or stale run |
+
+Other suites are controls, permissions and metadata. Policies are both, tools and output. Engines are rules and model. The model engine requires provider configuration. Full model evaluation normally makes 12 proposal calls.
+## Standalone launch
+
+Use Python 3.12 from the project directory. The combined Windows launcher is optional. These commands use PowerShell.
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe setup_keys.py
+.\.venv\Scripts\python.exe -m uvicorn main:app --port 8201
+~~~
+
+Skip setup_keys.py if .env already exists. It refuses to overwrite keys. On Linux or macOS use python3.12 and .venv/bin/python. Visit [dashboard](http://127.0.0.1:8201) or [interactive API](http://127.0.0.1:8201/docs). Use the matching token value. API clients send Authorization with Bearer followed by a space and the token. GET /health checks storage. GET /runs lists saved run summaries. GET /runs/{id} loads the full report. Missing credentials return 401, disallowed roles 403 and invalid requests typically 422.
+
+## Environment and storage
+
+| Setting | Standalone behavior |
+|---|---|
+| OPERATOR_TOKEN, REVIEWER_TOKEN | Distinct generated role credentials, each at least 24 characters |
+| DATABASE_URL | Defaults to sqlite:///v2.db. Supports postgresql+psycopg://user:password@host:5432/database |
+| POSTGRES_PASSWORD | Generated hexadecimal password for the local Compose database |
+| MODEL | Empty uses rules. Set qwen3:1.7b for the local model |
+| MODEL_BASE | For host Ollama use http://127.0.0.1:11434/v1 |
+| MODEL_KEY | Optional bearer credential. Use ollama for a local placeholder |
+
+A provider must support named function selection and JSON arguments. The adapter retries a connection failure or timeout once, with a 100-second HTTP timeout per attempt. Remote endpoints may incur charges. Avoid sending private information. Only configure trusted providers. The bundle launcher overrides model and database settings for an isolated local demonstration. Run standalone to customize them.
+
+## PostgreSQL with Compose
+
+Generate .env first. Run docker compose up --build -d in this directory, then docker compose logs -f web. The web port binds to loopback. Stop with docker compose down to keep the database volume. Fresh Compose uses local rules. A container has its own loopback so a host Ollama address requires independent networking configuration. The provided Compose profile uses the local database administrator for convenience. Replace that account with a restricted service role before shared use.
+
+## Tests and limitations
+
+Run python -m pytest -q using the installed environment. Tests default to disposable SQLite. TEST_DATABASE_URL must only point to a dedicated disposable PostgreSQL database because tests modify rows. CI installs dependencies, runs tests and attempts a Compose health check. Browser clients keep tokens in memory. Both roles can read complete reports. Use synthetic data only. Roles are shared credentials, not individual identities. Before exposure to other users add identity management, encrypted transport, rate limits, migrations, retention limits and a separate audit store. This demo assumes a single worker and small histories.
+
+See [interview notes](INTERVIEW.md) for design tradeoffs.

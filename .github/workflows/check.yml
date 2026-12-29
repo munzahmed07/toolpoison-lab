@@ -1,0 +1,16 @@
+name: Verify
+on: [push, pull_request]
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: python setup_keys.py && docker compose up --build -d
+      - run: curl --retry 20 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:8201/health
+      - if: always()
+        run: docker compose down -v
