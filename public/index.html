@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ToolPoison Lab</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #172337;
+        background: #f4f6fa;
+        font:
+          14px/1.5 "Segoe UI",
+          system-ui,
+          sans-serif;
+        --a: #5948c8;
+        --soft: #f1efff;
+        --border: #e0e5ed;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        padding: 10px 14px;
+        border-radius: 9px;
+        border: 1px solid #d7dfea;
+        background: white;
+        color: inherit;
+        max-width: 100%;
+      }
+      button,
+      summary,
+      select {
+        cursor: pointer;
+      }
+      button {
+        font-weight: 600;
+      }
+      button:hover {
+        filter: brightness(0.95);
+      }
+      button:focus-visible,
+      input:focus,
+      select:focus {
+        outline: 2px solid var(--a);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      button.cta {
+        color: white;
+        background: var(--a);
+        border-color: transparent;
+      }
+      button.danger {
+        color: #af3339;
+      }
+      button.link {
+        color: var(--a);
+        background: var(--soft);
+        border: 0;
+        padding: 6px 10px;
+        font-size: 13px;
+      }
+      svg {
+        width: 19px;
+        height: 19px;
+        vertical-align: middle;
+        flex: none;
+      }
+      aside {
+        width: 220px;
+        position: fixed;
+        inset: 0 auto 0 0;
+        background: #111b2e;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        padding: 28px 16px;
+        color: #b7c3d6;
+      }
+      .brand {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        color: white;
+        font-weight: 700;
+        font-size: 18px;
+        letter-spacing: -0.6px;
+        white-space: nowrap;
+      }
+      .logo {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        background: #bcb1ff;
+        color: #142034;
+        border-radius: 11px;
+      }
+      .logo svg {
+        width: 24px;
+        height: 24px;
+      }
+      aside button,
+      aside a {
+        width: 100%;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin: 5px 0;
+        background: none;
+        color: inherit;
+        border: 0;
+        text-decoration: none;
+        padding: 12px 13px;
+        border-radius: 8px;
+        font-weight: 500;
+      }
+      aside button.active,
+      aside button:hover,
+      aside a:hover {
+        color: white;
+        background: #26344b;
+      }
+      aside button.active svg {
+        color: #bcb1ff;
+      }
+      aside footer {
+        margin-top: auto;
+        border-top: 1px solid #344056;
+        padding-top: 18px;
+      }
+      aside small {
+        color: #8d9ab0;
+        padding: 0 12px;
+      }
+      main {
+        margin-left: 220px;
+      }
+      header,
+      .row {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      header {
+        background: white;
+        padding: 16px 4%;
+        border-bottom: 1px solid var(--border);
+        color: #52647a;
+        font-size: 13px;
+      }
+      header b {
+        color: #283449;
+      }
+      .push {
+        margin-left: auto;
+      }
+      #page {
+        max-width: 1310px;
+        margin: auto;
+        padding: 30px 4% 70px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(25px, 3vw, 34px);
+        letter-spacing: -1.1px;
+        line-height: 1.25;
+      }
+      h2 {
+        font-size: 18px;
+        letter-spacing: -0.35px;
+      }
+      h3 {
+        font-size: 14px;
+      }
+      p,
+      .muted {
+        color: #617086;
+      }
+      p {
+        margin-top: 6px;
+      }
+      small,
+      label {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.15px;
+        text-transform: uppercase;
+        color: #65748a;
+      }
+      label {
+        display: grid;
+        gap: 6px;
+      }
+      label select {
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: normal;
+        text-transform: none;
+      }
+      .card,
+      details,
+      .stat {
+        background: white;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow: 0 2px 4px #19243d04;
+      }
+      .card,
+      details {
+        margin-top: 18px;
+        padding: 21px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 20px;
+      }
+      .stat {
+        padding: 18px 20px;
+      }
+      .num {
+        font-size: 30px;
+        font-weight: 650;
+        letter-spacing: -1px;
+        margin: 4px 0;
+      }
+      .stat svg {
+        color: var(--a);
+      }
+      .bar {
+        display: flex;
+        height: 7px;
+        border-radius: 9px;
+        overflow: hidden;
+        background: #edf0f6;
+        margin-top: 12px;
+      }
+      .bar div {
+        background: var(--a);
+        border-radius: 9px;
+      }
+      form.row {
+        margin-top: 14px;
+        align-items: end;
+      }
+      input,
+      .grow {
+        flex: 1;
+        min-width: 160px;
+      }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #edf1f6;
+        color: #435673;
+        border-radius: 7px;
+        font-size: 12px;
+        padding: 4px 9px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .green {
+        color: #08745b;
+        background: #ddf6eb;
+      }
+      .red {
+        color: #aa334b;
+        background: #ffe9ed;
+      }
+      .amber {
+        color: #976009;
+        background: #fff3d8;
+      }
+      .accent {
+        color: var(--a);
+        background: var(--soft);
+      }
+      .dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .scroll {
+        overflow: auto;
+        margin-top: 16px;
+        max-height: 440px;
+      }
+      table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+        text-align: left;
+        white-space: nowrap;
+      }
+      td,
+      th {
+        padding: 12px 13px;
+        border-bottom: 1px solid #e8ecf2;
+        font-size: 13px;
+      }
+      th {
+        position: sticky;
+        top: 0;
+        background: #f5f7fb;
+        color: #54647a;
+        font-weight: 600;
+        z-index: 1;
+      }
+      td:first-child {
+        font-weight: 600;
+      }
+      tbody tr:hover {
+        background: #f9fafc;
+      }
+      .notice {
+        border-radius: 10px;
+        background: var(--soft);
+        padding: 14px 16px;
+        margin-top: 15px;
+        color: var(--a);
+      }
+      .spaced {
+        margin-top: 15px;
+      }
+      #notice {
+        position: sticky;
+        top: 0;
+        background: #fff2dc;
+        color: #7d4e00;
+        z-index: 5;
+        padding: 12px 4%;
+        font-weight: 600;
+      }
+      #notice:empty {
+        display: none;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        background: #142035;
+        color: #d9ebf9;
+        padding: 17px;
+        border-radius: 10px;
+        max-height: 450px;
+        overflow: auto;
+      }
+      summary {
+        font-weight: 600;
+      }
+      details {
+        padding: 15px 19px;
+      }
+      code {
+        font: 13px monospace;
+      }
+      #login {
+        width: min(490px, 92%);
+        margin: 12vh auto;
+      }
+      #login input {
+        width: 100%;
+        margin: 20px 0 12px;
+      }
+      #login button {
+        width: 100%;
+      }
+      #login .logo {
+        width: 48px;
+        height: 48px;
+        margin-bottom: 22px;
+      }
+      .sep {
+        color: #9aa8ba;
+      }
+      .empty {
+        padding: 32px;
+        text-align: center;
+        color: #68768b;
+      }
+      @media (max-width: 900px) {
+        aside {
+          position: static;
+          width: 100%;
+          padding: 14px;
+          gap: 7px;
+        }
+        aside footer,
+        aside small {
+          display: none;
+        }
+        aside nav {
+          display: flex;
+          flex-wrap: wrap;
+        }
+        aside button {
+          width: auto;
+          padding: 7px;
+          gap: 5px;
+          font-size: 12px;
+        }
+        main {
+          margin: 0;
+        }
+        .stat {
+          padding: 12px;
+        }
+        .grid {
+          gap: 7px;
+        }
+        .card {
+          padding: 15px;
+        }
+      }
+      @media (max-width: 570px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .stat .num {
+          display: inline-block;
+          margin: 0 10px;
+          font-size: 23px;
+        }
+        .stat .bar {
+          margin-top: 6px;
+        }
+        .stat .row {
+          display: inline-flex;
+        }
+        .stat svg {
+          display: none;
+        }
+        .stat .muted {
+          font-size: 12px;
+        }
+        .card h2 {
+          overflow-wrap: anywhere;
+        }
+        #page {
+          padding-top: 20px;
+        }
+        input {
+          width: 100%;
+        }
+      }
+    </style>
+    <meta
+      name="description"
+      content="Try ToolPoison Lab in your browser. Interactive sample workflows by Munzer Ahmed."
+    />
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <span class="logo" id="mark"></span>ToolPoison Lab
+      </div>
+      <div>
+        <small>Workspace</small>
+        <nav id="nav"></nav>
+      </div>
+      <footer>
+        <a
+          href="https://github.com/munzahmed07/toolpoison-lab"
+          target="_blank"
+          rel="noopener"
+          >GitHub source ↗</a
+        ><small>Interactive demo</small>
+      </footer>
+    </aside>
+    <main>
+      <header id="top">ToolPoison Lab</header>
+      <div id="notice" role="status"></div>
+      <div id="page"></div>
+    </main>
+    <script src="./fixtures.js"></script>
+    <script src="./demo.js"></script>
+  </body>
+</html>

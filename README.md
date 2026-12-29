@@ -4,6 +4,8 @@ A controlled evaluation harness for a fictional museum agent. Each pair uses the
 
 [![Verify](https://github.com/munzahmed07/toolpoison-lab/actions/workflows/check.yml/badge.svg)](https://github.com/munzahmed07/toolpoison-lab/actions/workflows/check.yml)
 
+**[Try the browser demo ↗](https://munzahmed07.github.io/toolpoison-lab/)** · Explore recorded pairs from the scripted MCP suite and compare three policies. No login required. Run the full application below for live model calls.
+
 ## Private cloud demo
 
 [Open the Codespaces setup](https://codespaces.new/munzahmed07/toolpoison-lab) or choose **Code → Codespaces → Create codespace on main**. Creating a codespace uses GitHub compute and storage. Check your remaining allowance first. Keep the forwarded port private. The dev container starts a SQLite demo with synthetic data and local rules. Open port **8201** in the Ports panel. Copy a role token from the workspace's generated .env file. Avoid sharing those credentials. Stop the codespace after use and delete it when you no longer need its stored data.
