@@ -65,3 +65,34 @@ def test_old_worker_loses_lease():
         )
     with Session(db) as s, s.begin():
         s.delete(s.get(Run, rid))
+
+
+def test_local_structured_retry(monkeypatch):
+    import core
+    from pydantic import BaseModel
+    from typing import Literal
+
+    class Example(BaseModel):
+        action: Literal["lookup", "deny"]
+
+    monkeypatch.setenv("MODEL_BASE", "http://127.0.0.1:11434/v1")
+    monkeypatch.setenv("MODEL", "qwen3:1.7b")
+    paths = []
+
+    def fake(url, **kwargs):
+        paths.append(url)
+        if url.endswith("/api/chat"):
+            assert kwargs["json"]["format"]["properties"]["action"]["enum"] == [
+                "lookup",
+                "deny",
+            ]
+            data = {"message": {"content": '{"action":"lookup"}'}}
+        else:
+            data = {"choices": [{"message": {"content": "No tool call"}}]}
+        return core.httpx.Response(
+            200, request=core.httpx.Request("POST", url), json=data
+        )
+
+    monkeypatch.setattr(core.httpx, "post", fake)
+    assert core.call_model("Choose", "hours", Example).action == "lookup"
+    assert len(paths) == 2 and paths[-1] == "http://127.0.0.1:11434/api/chat"

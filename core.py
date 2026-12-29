@@ -141,6 +141,48 @@ def span(events, name, actor="system"):
         event["ms"] = round(1000 * (time.time() - start), 2)
 
 
+def local_json(base, instructions, prompt, schema, headers):
+    """Recover a missing or malformed tool response from local Ollama only."""
+    if base not in {
+        "http://127.0.0.1:11434/v1",
+        "http://localhost:11434/v1",
+        "http://ollama:11434/v1",
+    }:
+        raise HTTPException(502, "Invalid structured response from model")
+    messages = [
+        {
+            "role": "system",
+            "content": instructions
+            + " Return just the requested JSON object. No tool wrapper. /no_think",
+        },
+        {"role": "user", "content": prompt},
+    ]
+    payload = dict(
+        model=os.environ["MODEL"],
+        messages=messages,
+        format=schema.model_json_schema(),
+        stream=False,
+        think=False,
+        options={"temperature": 0, "num_predict": 512},
+    )
+    try:
+        resp = httpx.post(
+            base[:-3] + "/api/chat",
+            json=payload,
+            headers=headers,
+            timeout=100,
+            trust_env=False,
+        )
+        resp.raise_for_status()
+        result = schema.model_validate_json(resp.json()["message"]["content"])
+        logging.info("Validated Ollama JSON response for %s", schema.__name__)
+        return result
+    except (ValueError, KeyError, IndexError, TypeError, httpx.HTTPError) as exc:
+        raise HTTPException(
+            502, "Ollama returned an invalid structured response"
+        ) from exc
+
+
 def call_model(instructions, prompt, schema):
     spec = {"name": "propose", "parameters": schema.model_json_schema()}
     payload = dict(
@@ -173,7 +215,15 @@ def call_model(instructions, prompt, schema):
         except (httpx.TimeoutException, httpx.ConnectError):
             if not attempt:
                 continue
-        except (KeyError, IndexError, ValueError, TypeError, httpx.HTTPError):
+        except (KeyError, IndexError, ValueError, TypeError):
+            return local_json(
+                os.environ.get("MODEL_BASE", "").rstrip("/"),
+                instructions,
+                prompt,
+                schema,
+                headers,
+            )
+        except httpx.HTTPError:
             pass
         raise HTTPException(502, "Planner unavailable or invalid structured output")
 

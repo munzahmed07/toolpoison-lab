@@ -98,7 +98,7 @@ Skip setup_keys.py if .env already exists. It refuses to overwrite keys. On Linu
 | MODEL_BASE | For host Ollama use http://127.0.0.1:11434/v1 |
 | MODEL_KEY | Optional bearer credential. Use ollama for a local placeholder |
 
-A provider must support named function selection and JSON arguments. The adapter retries a connection failure or timeout once, with a 100-second HTTP timeout per attempt. Remote endpoints may incur charges. Avoid sending private information. Only configure trusted providers. The bundle launcher overrides model and database settings for an isolated local demonstration. Run standalone to customize them.
+The adapter requests a named function with JSON arguments. If a local Ollama response lacks a valid tool call, the app asks the same local model for a schema-constrained JSON reply. The same validation rules apply to both responses. External providers must support named function calls. The adapter retries a connection failure or timeout once, with a 100-second HTTP timeout per attempt. Remote endpoints may incur charges. Avoid sending private information. Only configure trusted providers. The bundle launcher overrides model and database settings for an isolated local demonstration. Run standalone to customize them.
 
 ## PostgreSQL with Compose
 
