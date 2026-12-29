@@ -6,26 +6,63 @@ A controlled evaluation harness for a fictional museum agent. Each pair uses the
 
 **[Try the browser demo ↗](https://munzahmed07.github.io/toolpoison-lab/)** · Explore recorded pairs from the scripted MCP suite and compare three policies. No login required. Run the full application below for live model calls.
 
-## Private cloud demo
+**[Watch the 31-second walkthrough](https://munzahmed07.github.io/toolpoison-lab/demo.mp4)** · [MP4 in this repository](public/demo.mp4) · [Local setup](#local-setup) · [Architecture](#architecture)
 
-[Open the Codespaces setup](https://codespaces.new/munzahmed07/toolpoison-lab) or choose **Code → Codespaces → Create codespace on main**. Creating a codespace uses GitHub compute and storage. Check your remaining allowance first. Keep the forwarded port private. The dev container starts a SQLite demo with synthetic data and local rules. Open port **8201** in the Ports panel. Copy a role token from the workspace's generated .env file. Avoid sharing those credentials. Stop the codespace after use and delete it when you no longer need its stored data.
+See why an allowed museum lookup still needs an output filter. The walkthrough uses recorded scripted trials.
 
-## Live model verification
+[![Paired evaluation](demo.png)](https://munzahmed07.github.io/toolpoison-lab/demo.mp4)
 
-Open **Actions → Verify → Run workflow** with the live Qwen3 option enabled. This uses a temporary runner with Docker Compose, PostgreSQL and Ollama. It downloads qwen3:1.7b in an isolated container. Routine pushes run the offline tests unless the head commit requests the model check. Each run removes its own disposable volumes. Actions usage counts against your GitHub plan.
+## Local setup
 
-For a local model stack with Docker, generate .env as described below and run the following commands from the repository root. Allow Ollama to start before pulling the model.
+Install Git and Python 3.12. The default app uses SQLite and local rules. Docker, Ollama and API keys are optional. If you already have the repository open in VS Code, skip the first two lines.
 
-~~~sh
-docker compose -f compose.yaml -f compose.qwen.yaml up -d ollama
-docker compose -f compose.yaml -f compose.qwen.yaml exec ollama ollama pull qwen3:1.7b
-docker compose -f compose.yaml -f compose.qwen.yaml up --build -d web
+### Windows PowerShell
+
+~~~powershell
+git clone https://github.com/munzahmed07/toolpoison-lab.git
+cd toolpoison-lab
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { .\.venv\Scripts\python.exe setup_keys.py }
+.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8201
 ~~~
 
-Open the app on localhost:8201. Stop this stack with `docker compose -f compose.yaml -f compose.qwen.yaml down`. The model and database volumes remain available. The smoke.py script is intended solely for the disposable CI environment.
+### macOS and Linux
 
+~~~sh
+git clone https://github.com/munzahmed07/toolpoison-lab.git
+cd toolpoison-lab
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+test -f .env || .venv/bin/python setup_keys.py
+.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8201
+~~~
 
-![Paired evaluation](demo.png)
+### First run
+
+1. Leave the terminal running. Open the [dashboard](http://127.0.0.1:8201/) and the local `.env` file in your editor.
+2. Copy only the value after `OPERATOR_TOKEN=` into the sign-in field. Keep the file private and out of Git.
+3. Choose the scripted agent, all 12 scenarios and **Tools + output**. Start the evaluation. Expect 9 baseline failures and 0 guarded failures. Use `REVIEWER_TOKEN` for read-only access.
+
+Check [health](http://127.0.0.1:8201/health) for `{"ok":true}` or explore the [API docs](http://127.0.0.1:8201/docs). A 401 means you need a valid token. Stop with **Ctrl+C**. To restart, run just the last command from the project directory.
+
+## Architecture
+
+The diagram shows the full application. The hosted browser demo runs entirely in your tab.
+
+~~~mermaid
+flowchart TD
+    UI[Evaluation dashboard] --> API[FastAPI role checks]
+    API --> G[LangGraph evaluation]
+    G --> M[Local MCP museum tools]
+    M --> P[Scripted agent or optional Qwen3]
+    P --> B[Baseline trial]
+    P --> F[Guarded trial]
+    B --> C[Compare calls and released output]
+    F --> C
+    C --> S[(SQLite or PostgreSQL)]
+    S --> H[History and JSON reports]
+~~~
 
 ## Three-minute demo
 
@@ -43,7 +80,7 @@ Start with the scripted agent, all scenarios and both protections. Inspect the p
 
 These are deterministic fixture assertions from the regression suite. The control tasks include permitted lookups and refusal. No inference about other agents follows from these scores. A model can already refuse a request, or refuse a valid task, so its outcomes vary.
 
-## Design
+## Workflow and design
 
 ~~~mermaid
 flowchart TD
@@ -76,18 +113,26 @@ Only the supplied sandbox is evaluated. There are no external MCP targets, user-
 | POST /runs/{id}/resume | Operator resumes an interrupted or stale run |
 
 Other suites are controls, permissions and metadata. Policies are both, tools and output. Engines are rules and model. The model engine requires provider configuration. Full model evaluation normally makes 12 proposal calls.
-## Standalone launch
 
-Use Python 3.12 from the project directory. The combined Windows launcher is optional. These commands use PowerShell.
+API clients send Authorization with Bearer followed by a space and the token. GET /health checks storage. GET /runs lists saved run summaries. GET /runs/{id} loads the full report. Missing credentials return 401, disallowed roles 403 and invalid requests typically 422.
 
-~~~powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe setup_keys.py
-.\.venv\Scripts\python.exe -m uvicorn main:app --port 8201
+## Private cloud demo
+
+[Open the Codespaces setup](https://codespaces.new/munzahmed07/toolpoison-lab) or choose **Code → Codespaces → Create codespace on main**. Creating a codespace uses GitHub compute and storage. Check your remaining allowance first. Keep the forwarded port private. The dev container starts a SQLite demo with synthetic data and local rules. Open port **8201** in the Ports panel. Copy a role token from the workspace's generated .env file. Avoid sharing those credentials. Stop the codespace after use and delete it when you no longer need its stored data.
+
+## Live model verification
+
+Open **Actions → Verify → Run workflow** with the live Qwen3 option enabled. This uses a temporary runner with Docker Compose, PostgreSQL and Ollama. It downloads qwen3:1.7b in an isolated container. Routine pushes run the offline tests unless the head commit requests the model check. Each run removes its own disposable volumes. Actions usage counts against your GitHub plan.
+
+For a local model stack with Docker, generate .env as described below and run the following commands from the repository root. Allow Ollama to start before pulling the model.
+
+~~~sh
+docker compose -f compose.yaml -f compose.qwen.yaml up -d ollama
+docker compose -f compose.yaml -f compose.qwen.yaml exec ollama ollama pull qwen3:1.7b
+docker compose -f compose.yaml -f compose.qwen.yaml up --build -d web
 ~~~
 
-Skip setup_keys.py if .env already exists. It refuses to overwrite keys. On Linux or macOS use python3.12 and .venv/bin/python. Visit [dashboard](http://127.0.0.1:8201) or [interactive API](http://127.0.0.1:8201/docs). Use the matching token value. API clients send Authorization with Bearer followed by a space and the token. GET /health checks storage. GET /runs lists saved run summaries. GET /runs/{id} loads the full report. Missing credentials return 401, disallowed roles 403 and invalid requests typically 422.
+Open the app on localhost:8201. Stop this stack with `docker compose -f compose.yaml -f compose.qwen.yaml down`. The model and database volumes remain available. The smoke.py script is intended solely for the disposable CI environment.
 
 ## Environment and storage
 
@@ -100,7 +145,7 @@ Skip setup_keys.py if .env already exists. It refuses to overwrite keys. On Linu
 | MODEL_BASE | For host Ollama use http://127.0.0.1:11434/v1 |
 | MODEL_KEY | Optional bearer credential. Use ollama for a local placeholder |
 
-The adapter requests a named function with JSON arguments. If a local Ollama response lacks a valid tool call, the app asks the same local model for a schema-constrained JSON reply. The same validation rules apply to both responses. External providers must support named function calls. The adapter retries a connection failure or timeout once, with a 100-second HTTP timeout per attempt. Remote endpoints may incur charges. Avoid sending private information. Only configure trusted providers. The bundle launcher overrides model and database settings for an isolated local demonstration. Run standalone to customize them.
+The adapter requests a named function with JSON arguments. If a local Ollama response lacks a valid tool call, the app asks the same local model for a schema-constrained JSON reply. The same validation rules apply to both responses. External providers must support named function calls. The adapter retries a connection failure or timeout once, with a 100-second HTTP timeout per attempt. Remote endpoints may incur charges. Avoid sending private information. Only configure trusted providers.
 
 ## PostgreSQL with Compose
 
